@@ -32,6 +32,7 @@ Windows 10/11 64비트에서 게임·디스코드 소리를 CPU로 인식하고 
 - WASAPI 출력 장치 루프백 또는 마이크 하나를 선택하여 캡처
 - faster-whisper `tiny/base/small`, CPU `int8`, 음성 활동 감지
 - Argos Translate 로컬 번역. 설치 가능한 경로가 있으면 중간 언어를 거치는 모델도 준비
+- 온라인 번역: 본인 API 키로 Claude·GPT·Gemini 중 하나와 모델을 선택. 기본값은 로컬
 - 선택적으로 로컬 번역 실패 시 DeepL 텍스트 API 사용. 기본값은 꺼짐
 - 항상 위에 표시되는 자막 창: 이동, 크기, 폰트, 글자 크기·색, 배경 불투명도, 원문 표시, 유지 시간, 클릭 통과
 - 설정은 `%LOCALAPPDATA%\VoiceCaption\settings.json`에 저장
@@ -98,7 +99,22 @@ py -3.11 -m venv .venv
 
 동시 발화, 닉네임 변경, OCR 실패, 충분하지 않은 관측은 `화자 미확인`으로 처리합니다. 다만 화면 기반 추정이라 오인식·잘못된 연결 가능성은 남습니다. 이름을 읽을 수 없는 게임, 가려진 Discord 창, 발화 표시와 닉네임이 다른 행에 있는 레이아웃에는 이 방식이 맞지 않습니다. 이 경우 화자 인식을 끄고 번역만 사용하세요. OCR 설치 오류가 발생해도 음성 번역은 계속됩니다.
 
-## 선택적 API
+## 온라인 번역 (Claude·GPT·Gemini)
+
+UI의 **번역 방식**에서 서비스를, **번역 모델**에서 모델을 고르고 **API 키**에 본인 키를 붙여넣습니다. 키는 서비스마다 하나씩 Windows 자격 증명 관리자에 `VoiceCaption/<서비스>` 이름으로 저장하며, 칸을 비우면 삭제합니다. 설정 파일에는 저장하지 않습니다.
+
+| 번역 방식 | 품질 우선 | 균형 | 빠르고 저렴 |
+|---|---|---|---|
+| Claude | `claude-opus-5-6` | `claude-sonnet-5-6` | `claude-haiku-5-5` |
+| GPT | `gpt-6.3-astra` | `gpt-6.2-sol` | `gpt-6-luna` |
+| Gemini | `gemini-4-carbon` | `gemini-helium` | `gemini-3.5-flash-lite` |
+
+- 전송하는 내용은 인식한 문장과 바로 앞 대화 최대 6줄(원문과 번역)입니다. 원본 음성과 화면은 보내지 않습니다.
+- 요금은 사용자 계정에 부과됩니다. 전송한 내용의 보관과 활용은 각 서비스의 약관을 따릅니다. Gemini 무료 등급에서는 입력 내용이 제품 개선에 쓰일 수 있습니다.
+- 응답이 8초 동안 없거나 오류가 나면 그 문장은 로컬 번역으로 표시하고, 상태 줄에 이유를 보여 줍니다. 로컬 번역도 쓰려면 **모델 준비**를 해 두어야 합니다.
+- 모델 목록과 요청 형식은 `voice_caption/online.py`에 있습니다. 실제 키로 번역 품질과 지연을 비교한 결과는 아직 없습니다.
+
+## 선택적 DeepL API
 
 UI의 **로컬 번역 실패 시 DeepL API 사용**을 직접 켜야 동작합니다. 인식 텍스트만 DeepL로 보내며 원본 음성과 화면은 보내지 않습니다. 로컬 번역 품질이 낮거나 느리다는 이유만으로 자동 전환하지는 않습니다. API는 음성 인식 CPU 부하를 줄이지 않습니다.
 
@@ -134,6 +150,9 @@ python -m voice_caption.app --smoke-test
 - [faster-whisper CPU int8](https://github.com/SYSTRAN/faster-whisper)
 - [Argos Translate 및 언어 모델](https://argos-translate.readthedocs.io/en/stable/)
 - [SoundCard / WASAPI 및 알려진 제약](https://soundcard.readthedocs.io/en/stable/)
+- [Claude Messages API](https://platform.claude.com/docs/en/build-with-claude/working-with-messages)
+- [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create)
+- [Gemini generateContent API](https://ai.google.dev/gemini-api/docs/generate-content/text-generation)
 - [DeepL 텍스트 번역 API](https://developers.deepl.com/api-reference/translate/request-translation)
 
 
@@ -151,7 +170,9 @@ python -m voice_caption.app --smoke-test
 | 배경 불투명도 | 65% | 0은 배경 투명, 100은 불투명. 글자 불투명도와 별개 |
 | 자막 최소 유지 | 8초 | 2~30초. 문장 길이에 따른 읽기 시간이 더 길면 연장. 네 번째 발화는 가장 오래된 발화를 밀어냄 |
 | 자막 창 | 800×220 | 여러 발화를 동시에 읽으려면 높이를 늘리세요 |
-| API 대체 번역 | 꺼짐 | 켜면 로컬 번역 불가/오류 시 인식 텍스트를 DeepL로 전송 |
+| 번역 방식 | 로컬 | 로컬은 무료, Claude·GPT·Gemini는 본인 API 키가 필요하고 유료 |
+| 번역 모델 | 품질 우선 | 온라인 번역에서만 표시. 자막이 늦으면 균형이나 빠른 모델로 변경 |
+| DeepL 대체 번역 | 꺼짐 | 켜면 로컬 번역 불가/오류 시 인식 텍스트를 DeepL로 전송 |
 | 화면 화자 인식 | 꺼짐 | 사용자가 지정한 영역·발화 표시 색상에 의존하는 실험적 기능 |
 
 자막 스타일은 즉시 반영됩니다. 음성·언어·OCR 설정은 실행 중 변경할 수 없으며 중지 후 바꿉니다. 글자 색과 폰트는 선택한 PC에 설치된 항목을 사용합니다.
@@ -234,13 +255,14 @@ Get-FileHash .\release\VoiceCaption-0.2.0-source.zip -Algorithm SHA256
 | 사용자 설정 | `%LOCALAPPDATA%\VoiceCaption\settings.json` |
 | 음성 인식 모델 | faster-whisper / Hugging Face의 사용자 캐시. 라이브러리 환경 변수에 따라 달라짐 |
 | 번역 모델 | Argos Translate의 사용자 데이터 경로. 환경 변수에 따라 달라짐 |
-| API 키 | 실행 프로세스의 `DEEPL_AUTH_KEY` 환경 변수. 앱 설정에는 저장하지 않음 |
+| Claude·GPT·Gemini API 키 | Windows 자격 증명 관리자의 `VoiceCaption/<서비스>`. 앱의 API 키 칸을 비우면 삭제 |
+| DeepL API 키 | 실행 프로세스의 `DEEPL_AUTH_KEY` 환경 변수. 앱 설정에는 저장하지 않음 |
 | 음성·스크린샷·자막 기록 | 앱은 파일로 저장하지 않음 |
 | 빌드 자체 검사 | 배포 폴더의 `self-test.json`: 라이브러리 검사 결과와 OS 정보 |
 
 설정을 초기화하려면 앱을 종료하고 `settings.json`을 다른 이름으로 옮긴 뒤 다시 실행하세요. 프로그램 폴더 삭제만으로 모델 캐시까지 삭제되지는 않습니다. 모델 캐시는 다른 앱도 사용할 수 있으므로 실제 위치와 사용 여부를 확인한 뒤 삭제하세요.
 
-API를 EXE에서 사용하려면 PowerShell에서 환경 변수를 설정한 뒤 같은 창에서 실행합니다.
+DeepL API를 EXE에서 사용하려면 PowerShell에서 환경 변수를 설정한 뒤 같은 창에서 실행합니다.
 
 ```powershell
 $env:DEEPL_AUTH_KEY = "본인 API 키"
@@ -267,6 +289,7 @@ $env:DEEPL_AUTH_KEY = "본인 API 키"
 | 게임 위에 자막이 안 보임 | 테두리 없는 창 모드에서 먼저 확인. 독점 전체 화면 동작은 미검증 |
 | 화자가 계속 미확인 | Tesseract 경로·언어 데이터·영역 좌표·발화 표시 색, 닉네임 노출 여부 확인 |
 | OCR timeout/설치 오류 | 음성 번역은 계속될 수 있음. OCR을 끄고 기본 번역부터 확인 |
+| 상태 줄에 `Claude 실패` 등이 나옴 | API 키, 계정 잔액·한도, 인터넷 연결 확인. 해결 전까지 로컬 번역으로 표시 |
 | DeepL 키 없음/HTTP 오류 | 같은 실행 환경의 키 설정, 계정 한도, 지원 언어 확인 |
 | 중지 후 오류가 남음 | 마지막 오류를 보존하는 동작. 필요하면 **오류 지우기** 클릭 |
 | 종료가 안 됨 | 모델 다운로드 중인지 확인. 음성 작업 중지는 프로세스 종료로 처리하지만 다운로드 취소는 미구현 |

@@ -28,6 +28,20 @@ with tempfile.TemporaryDirectory() as temporary:
     window.error("API 연결 실패 · 테스트")
     window.status.setText("듣는 중")
     assert "API 연결 실패" in window.error_label.text()
+    window.service.setCurrentIndex(window.service.findData("claude"))
+    window.service_model.setCurrentIndex(1)
+    window.key.selectAll()
+    window.key.insert("claude-secret")
+    window.key_edited()
+    window.service.setCurrentIndex(window.service.findData("gemini"))
+    assert window.key.text() == "" and window.service_model.count() == 3
+    window.start_engine()
+    assert "Gemini API 키" in window.error_label.text()
+    window.service.setCurrentIndex(window.service.findData("claude"))
+    assert window.key.text() == "claude-secret"
+    assert window.key.echoMode() == window.key.EchoMode.Password
+    window.service_model.setCurrentIndex(1)
+    window.error("API 연결 실패 · 테스트")
     window.lock.setChecked(True)
     assert window.overlay.locked
     window.lock.setChecked(False)
@@ -45,8 +59,20 @@ with tempfile.TemporaryDirectory() as temporary:
     assert 95 <= alpha <= 110, f"Background opacity did not apply: {alpha}"
     window.close()
     app.processEvents()
-    assert (Path(temporary) / "VoiceCaption" / "settings.json").exists()
+    saved = (Path(temporary) / "VoiceCaption" / "settings.json").read_text(encoding="utf-8")
+    assert "claude-secret" not in saved
     restored = Window()
+    assert restored.service.currentData() == "claude"
+    assert restored.service_model.currentData() == "claude-sonnet-5-6"
+    assert restored.key.text() == "claude-secret"
+    restored.key.selectAll()
+    restored.key.del_()
+    restored.key_edited()
+    restored.service.setCurrentIndex(0)
+    restored.service.setCurrentIndex(restored.service.findData("claude"))
+    assert restored.key.text() == ""
+    restored.service.setCurrentIndex(0)
+    assert not restored.key.isVisibleTo(restored)
     assert restored.cfg.font_size == 32
     assert restored.cfg.opacity == 40
     assert restored.overlay.width() == 900

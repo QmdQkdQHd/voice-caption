@@ -23,8 +23,15 @@ def probe(connection):
         connection.send({"progress": True, "phase": phase, "imports": imported})
         from faster_whisper.vad import get_vad_model
         get_vad_model()
+        phase = "key_storage"
+        connection.send({"progress": True, "phase": phase, "imports": imported})
+        from . import keys
+        keys.save("self-test", "stored")
+        if keys.load("self-test") != "stored":
+            raise AssertionError("API key was not stored")
+        keys.save("self-test", "")
         connection.send({"ok": True, "phase": "complete", "imports": imported,
-                         "checks": ["imports", "bundled_vad", "spawn_ipc"]})
+                         "checks": ["imports", "bundled_vad", "key_storage", "spawn_ipc"]})
     except Exception as exc:
         connection.send({"ok": False, "phase": phase, "imports": imported,
                          "error": f"{type(exc).__name__}: {exc}",

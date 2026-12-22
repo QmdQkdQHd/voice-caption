@@ -9,7 +9,7 @@ if sys.platform != "win32":
 root = Path(SPECPATH).parent
 datas, binaries, hiddenimports = [], [], []
 for package in ("faster_whisper", "ctranslate2", "argostranslate", "soundcard",
-                "stanza", "sentencepiece", "tokenizers", "onnxruntime", "av"):
+                "stanza", "sentencepiece", "tokenizers", "onnxruntime", "av", "win32ctypes"):
     data, binary, hidden = collect_all(package)
     datas.extend(data)
     binaries.extend(binary)

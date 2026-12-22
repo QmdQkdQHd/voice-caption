@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 
+from . import keys, online
 from .core import CaptionHistory, Settings, parse_roi, settings_path
 from .engine import Engine, ModelInstaller
 
@@ -192,6 +193,25 @@ class Window(QMainWindow):
         form.addRow("발화 종료 무음 길이 (ms)", self.silence)
         form.addRow("무음 기준 (dBFS)", self.threshold)
         form.addRow("음성 인식 CPU 스레드", self.threads)
+        self.service = QComboBox()
+        self.service.addItem("로컬 · 무료, 품질 낮음", "local")
+        for name, service in online.SERVICES.items():
+            self.service.addItem(f"{service.label} API · 유료, 품질 높음", name)
+        self.service.setCurrentIndex(max(0, self.service.findData(self.cfg.service)))
+        self.service_model = QComboBox()
+        self.key = QLineEdit()
+        self.key.setEchoMode(QLineEdit.EchoMode.Password)
+        self.key.editingFinished.connect(self.key_edited)
+        self.service_note = QLabel()
+        self.service_note.setWordWrap(True)
+        self.service_note.setOpenExternalLinks(True)
+        form.addRow("번역 방식", self.service)
+        form.addRow("번역 모델", self.service_model)
+        form.addRow("API 키", self.key)
+        form.addRow(self.service_note)
+        self.audio_form = form
+        self.service.currentIndexChanged.connect(self.show_service)
+        self.show_service()
         self.api = QCheckBox("로컬 번역 실패 시 DeepL API 사용")
         self.api.setChecked(self.cfg.api_fallback)
         self.api.setToolTip("선택하면 인식한 텍스트를 DeepL로 전송합니다. DEEPL_AUTH_KEY 환경 변수가 필요하며 비용이 발생할 수 있습니다.")
@@ -305,6 +325,39 @@ class Window(QMainWindow):
         combo.setCurrentIndex(max(0, combo.findData(selected)))
         return combo
 
+    def show_service(self, *_):
+        name = self.service.currentData()
+        service = online.SERVICES.get(name)
+        for widget in (self.service_model, self.key, self.service_note):
+            self.audio_form.setRowVisible(widget, service is not None)
+        self.service_model.clear()
+        self.key.setText("")  # clear() would count as a user edit and delete the stored key
+        if service is None:
+            return
+        for model, label in service.models:
+            self.service_model.addItem(label, model)
+        self.service_model.setCurrentIndex(max(0, self.service_model.findData(self.cfg.service_model)))
+        self.key.setPlaceholderText(f"{service.label} API 키 붙여넣기")
+        try:
+            self.key.setText(keys.load(name))
+        except OSError as exc:
+            self.key.setPlaceholderText(str(exc))
+        self.service_note.setText(
+            f"인식한 문장과 바로 앞 대화 몇 줄이 {service.label}로 전송되고, 쓴 만큼 요금이 나옵니다. "
+            "키는 이 PC의 Windows 자격 증명 관리자에만 저장합니다. 연결이 안 되면 로컬 번역으로 넘어갑니다.<br>"
+            f'<a style="color: #8be6ce;" href="{service.key_page}">{service.label} API 키 만들기</a>')
+
+    def save_key(self):
+        if self.key.isModified() and self.service.currentData() != "local":
+            keys.save(self.service.currentData(), self.key.text())
+            self.key.setModified(False)
+
+    def key_edited(self):
+        try:
+            self.save_key()
+        except (OSError, ValueError) as exc:
+            self.error(str(exc))
+
     def refresh_devices(self):
         self.devices.clear()
         if sys.platform != "win32":
@@ -345,6 +398,8 @@ class Window(QMainWindow):
         self.cfg.model = self.model.currentText()
         self.cfg.seconds, self.cfg.threads = self.seconds.value(), self.threads.value()
         self.cfg.silence_ms, self.cfg.threshold_db = self.silence.value(), self.threshold.value()
+        self.cfg.service = self.service.currentData()
+        self.cfg.service_model = self.service_model.currentData() or ""
         self.cfg.api_fallback = self.api.isChecked()
         self.cfg.ocr, self.cfg.roi = self.ocr.isChecked(), self.roi.text().strip()
         self.cfg.active_color = self.active_color.text().strip()
@@ -353,6 +408,7 @@ class Window(QMainWindow):
         self.cfg.x, self.cfg.y = self.overlay.x(), self.overlay.y()
         self.cfg.width, self.cfg.height = self.overlay.width(), self.overlay.height()
         self.cfg.save(settings_path())
+        self.save_key()
         return replace(self.cfg)
 
     def busy(self, busy):
@@ -383,6 +439,8 @@ class Window(QMainWindow):
     def start_engine(self):
         try:
             cfg = self.collect()
+            if cfg.service != "local" and cfg.source != cfg.target and not keys.load(cfg.service):
+                raise ValueError(f"{online.SERVICES[cfg.service].label} API 키를 넣거나 번역 방식을 로컬로 바꾸세요.")
             if self.devices.currentData() is None:
                 raise ValueError("Windows에서 입력 장치를 선택하세요.")
             if cfg.ocr:
@@ -434,7 +492,7 @@ class Window(QMainWindow):
             return
         try:
             self.collect()
-        except OSError as exc:
+        except (OSError, ValueError) as exc:
             QMessageBox.warning(self, "설정 저장 실패", str(exc))
         self.overlay.close()
         event.accept()

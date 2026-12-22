@@ -1,4 +1,5 @@
 """Audio and inference live in a disposable child process, never in the UI process."""
+from collections import deque
 import json
 import os
 from queue import Empty, Queue
@@ -7,6 +8,7 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from . import keys, online
 from .core import SpeakerTimeline, UtteranceBuffer, put_latest, parse_roi
 
 
@@ -14,23 +16,49 @@ class Translator:
     def __init__(self, settings):
         self.settings = settings
         self.local = None
+        self.service = online.SERVICES.get(settings.service)
+        self.recent = deque(maxlen=6)
         if settings.source == settings.target:
             return
+        if self.service:
+            self.key = keys.load(settings.service)
+        self.local = self._load_local()
+        if self.local is None and not self.service and not settings.api_fallback:
+            raise RuntimeError("번역 모델이 없습니다. 먼저 ‘모델 준비’를 실행하세요.")
+
+    def _load_local(self):
+        settings = self.settings
         os.environ["ARGOS_DEVICE_TYPE"] = "cpu"
         import argostranslate.translate as translate
         languages = {lang.code: lang for lang in translate.get_installed_languages()}
         if settings.source in languages and settings.target in languages:
             try:
-                self.local = languages[settings.source].get_translation(languages[settings.target])
+                return languages[settings.source].get_translation(languages[settings.target])
             except Exception:
                 pass
-        if self.local is None and not settings.api_fallback:
-            raise RuntimeError("번역 모델이 없습니다. 먼저 ‘모델 준비’를 실행하세요.")
+        return None
 
     def translate(self, text):
         cfg = self.settings
         if cfg.source == cfg.target:
             return text, "원문"
+        if self.service is None:
+            return self._translate_local(text)
+        try:
+            translated = online.translate(self.service, cfg.service_model, self.key,
+                                          cfg.source, cfg.target, text, self.recent)
+        except RuntimeError as exc:
+            problem = f"{self.service.label} 실패: {exc}"
+            try:
+                translated, backend = self._translate_local(text)
+            except RuntimeError:
+                raise RuntimeError(problem) from None
+            return translated, f"{backend} ({problem})"
+        self.recent.append((text, translated))
+        return translated, self.service.label
+
+    def _translate_local(self, text):
+        cfg = self.settings
         if self.local is not None:
             try:
                 return self.local.translate(text), "로컬"
@@ -187,7 +215,8 @@ def pipeline_main(settings, device_id, stop, events):
         translation = threading.Thread(target=translate_pending,
                                        args=(settings, stop, pending, emit), daemon=True)
         translation.start()
-        emit("status", "듣는 중 · CPU / 무음 구간 분할 / 로컬 우선")
+        service = online.SERVICES.get(settings.service)
+        emit("status", f"듣는 중 · CPU / 무음 구간 분할 / 번역: {service.label if service else '로컬'}")
         while not stop.is_set():
             try:
                 start, end, audio = audio_queue.get(timeout=0.1)
