@@ -1,8 +1,8 @@
 # Voice Caption 상세 사용 설명서 · v0.2.0
 
-Windows 10/11 64비트에서 게임·디스코드 소리를 CPU로 인식하고 번역 자막을 띄우는 개인용 **개발 프로토타입**입니다. GPU와 Python 별도 설치 없이 사용할 수 있도록 Windows 실행 파일을 구성했습니다. GitHub Actions의 Windows Server 2022에서 첫 EXE 빌드는 자동 검사를 통과했지만, [2026-11-21 빌드](https://github.com/QmdQkdQHd/voice-caption/actions/runs/44886213795)는 인터넷을 끊고 번역하는 검사에서 실패했습니다. 실제 Windows 10/11 PC의 오디오 캡처, 게임 플레이, OCR 및 Vanguard 호환성은 아직 검증하지 않았습니다.
+Windows 10/11 64비트에서 게임·디스코드 소리를 CPU로 인식하고 번역 자막을 띄우는 개인용 **개발 프로토타입**입니다. GPU와 Python 별도 설치 없이 사용할 수 있도록 Windows 실행 파일을 구성했습니다. GitHub Actions의 Windows Server 2022에서 [2026-12-23 EXE 빌드](https://github.com/QmdQkdQHd/voice-caption/actions/runs/51194355785)가 인터넷을 끊고 번역하는 검사까지 통과했습니다. 온라인 번역은 실제 API 키로 아직 시험하지 않았습니다. 실제 Windows 10/11 PC의 오디오 캡처, 게임 플레이, OCR 및 Vanguard 호환성은 아직 검증하지 않았습니다.
 
-문서 최종 검토일: **2026-11-21** · [첫 Windows 빌드 결과](https://github.com/QmdQkdQHd/voice-caption/actions/runs/43944802001)
+문서 최종 검토일: **2026-12-23** · [첫 Windows 빌드 결과](https://github.com/QmdQkdQHd/voice-caption/actions/runs/43944802001)
 
 ## 문서 안내
 
@@ -47,7 +47,7 @@ Windows 10/11 64비트에서 게임·디스코드 소리를 CPU로 인식하고 
 
 제작자가 전달한 `VoiceCaption-0.2.0-windows-x64.zip`을 사용합니다. `source.zip`에는 실행 파일이 없습니다.
 
-지금은 내려받을 수 있는 실행 파일이 없습니다. GitHub Releases에는 올리지 않았고, 첫 빌드의 GitHub Actions 아티팩트는 보관 기간 30일이 지나 삭제되었습니다. ZIP이 없다면 아래 **Windows에서 시작**을 따라 소스로 실행하거나 **Windows 실행 파일 빌드**를 따라 직접 만드세요.
+GitHub Releases에는 아직 올리지 않았습니다. GitHub에 로그인했다면 [Windows 빌드 목록](https://github.com/QmdQkdQHd/voice-caption/actions/workflows/windows-build.yml)에서 통과한 최근 빌드의 `VoiceCaption-windows-x64` 아티팩트를 받을 수 있습니다. 아티팩트는 30일 뒤 삭제됩니다. ZIP이 없다면 아래 **Windows에서 시작**을 따라 소스로 실행하거나 **Windows 실행 파일 빌드**를 따라 직접 만드세요.
 
 1. ZIP을 원하는 폴더에 **전체 압축 해제**합니다.
 2. `VoiceCaption/VoiceCaption.exe`를 실행합니다.
@@ -77,7 +77,7 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m voice_caption.app
 ```
 
-모델 준비가 끝나면 기본 로컬 모드는 네트워크 없이 동작하도록 만들었습니다. 다만 [2026-11-21 빌드](https://github.com/QmdQkdQHd/voice-caption/actions/runs/44886213795)의 EXE 검사에서는 인터넷을 끊으면 번역이 실패했습니다. 음성 인식 모델은 시작 시 로컬 캐시에서만 불러오며, 모델 다운로드는 별도 버튼/명령으로 수행합니다. 번역 언어 쌍이 모델 목록에 없으면 준비 단계에서 오류를 표시합니다.
+모델 준비가 끝나면 기본 로컬 모드는 네트워크 없이 동작하도록 만들었습니다. [2026-12-23 빌드](https://github.com/QmdQkdQHd/voice-caption/actions/runs/51194355785)의 EXE 검사에서 인터넷을 끊은 상태의 인식과 번역을 확인했습니다. 음성 인식 모델은 시작 시 로컬 캐시에서만 불러오며, 모델 다운로드는 별도 버튼/명령으로 수행합니다. 번역 언어 쌍이 모델 목록에 없으면 준비 단계에서 오류를 표시합니다.
 
 ## 음성 및 성능
 
