@@ -4,7 +4,7 @@
 
 ゲームや Discord の音声を認識し、翻訳した字幕を画面に重ねて表示する個人用デスクトップアプリです。**Windows 10 / 11（x64）向けの開発用プロトタイプ**です。音声認識は CPU で動作し、配布用パッケージには必要な実行環境を同梱しています。GPU の用意や Python の個別インストールは不要です。
 
-Windows 実行ファイルのビルドと自動検査は、GitHub Actions の Windows Server 2022 で完了しています。Windows 10 / 11 の実機での録音、Discord 通話中や VALORANT プレイ中の動作、画面上の話者名の認識は、今後の検証項目です。
+最初の Windows ビルドは自動検査に合格しましたが、**直近のビルド（2026年11月21日）は、インターネットを切断した状態で翻訳する検査に失敗しています。** 検査環境は GitHub Actions の Windows Server 2022 です。Windows 10 / 11 の実機での録音、Discord 通話中や VALORANT プレイ中の動作、画面上の話者名の認識は、まだ確認していません。
 
 **[初めて使う方向けのガイド（韓国語）](docs/친구용-사용설명서.md)**
 
@@ -14,23 +14,24 @@ Windows 実行ファイルのビルドと自動検査は、GitHub Actions の Wi
 
 ## 実行ファイルの入手
 
-最も簡単なのは、作成者から **`VoiceCaption-0.2.0-windows-x64.zip`** を直接受け取る方法です。ZIP 全体を展開し、`VoiceCaption` フォルダー内の **`VoiceCaption.exe`** を実行します。同じ場所にある `_internal` フォルダーも必要です。言語モデルは初回起動後、アプリの「모델 준비 (최초 다운로드)」（モデルの準備・初回ダウンロード）から取得します。
+**現在、ダウンロードできる実行ファイルはありません。** GitHub Releases には掲載しておらず、GitHub Actions に保存していたビルドファイルも保存期間の終了により削除されました。利用する方法は次の2つです。
 
-このバージョンの実行ファイルは GitHub Releases には掲載していません。直接受け取れない場合は、GitHub にログインして [Windows ビルドの実行結果](https://github.com/QmdQkdQHd/voice-caption/actions/runs/43944802001)を開き、ページ下部の **Artifacts → VoiceCaption-windows-x64** から取得できます。GitHub からダウンロードした ZIP を展開するとプログラムの ZIP が入っているので、**内側の `VoiceCaption-0.2.0-windows-x64.zip` も展開してください**。保存期間が終了している場合は作成者にファイルを依頼してください。
+- **ソースコードから実行する**　Windows PC に Python 3.11（64ビット）をインストールし、`install-windows.cmd`、`start-windows.cmd` の順に実行します。詳しい手順は[技術資料（韓国語）](read.md)の「Windows에서 시작」（Windows での始め方）にあります。この方法は Windows 10 / 11 の実機では未確認です。
+- **開発者から受け取った ZIP で実行する**　`VoiceCaption-0.2.0-windows-x64.zip` をすべて展開し、`VoiceCaption` フォルダー内の **`VoiceCaption.exe`** を実行します。同じ場所にある `_internal` フォルダーも必要です。
 
-最初の検証ビルドでは、プログラムの ZIP は約 **366 MB（349 MiB）** でした。言語モデルは別途ダウンロードするため、このサイズには含まれません。ファイルサイズはバージョンによって変わります。GitHub の **Code → Download ZIP** や `source.zip` で取得できるのは開発用のソースコードです。
+どちらの方法でも、言語モデルはアプリの「모델 준비 (최초 다운로드)」（モデルの準備・初回ダウンロード）から別途取得します。最初のビルドの ZIP は、言語モデルを除いて約 **366 MB（349 MiB）** でした。GitHub の **Code → Download ZIP** や `source.zip` で取得できるのはソースコードで、実行ファイルは含まれていません。
 
 ## ファイル一覧
 
 | ファイル | 用途 |
 |---|---|
-| `release/VoiceCaption-0.2.0-windows-x64.zip` | 作成者がダウンロードして保管・配布する Windows 用実行パッケージ |
+| `release/VoiceCaption-0.2.0-windows-x64.zip` | Windows 用の実行パッケージ |
 | `release/VoiceCaption-0.2.0-source.zip` | ソースコード、ドキュメント、テスト、ビルドスクリプトをまとめた ZIP（EXE は同梱されません） |
 | `build-windows.cmd` | Windows で実行ファイルを再ビルドするスクリプト |
 | `install-windows.cmd` | Python のソースコードから実行するための環境をセットアップ |
 | `start-windows.cmd` | ソースコードからアプリを起動 |
 
-`release/` の ZIP は Git の管理対象外です。実行パッケージは上記の方法で別途入手してください。
+`release/` の ZIP は Git の管理対象外のため、リポジトリをダウンロードしても含まれません。
 
 ## 主な機能
 
@@ -59,7 +60,12 @@ Windows 実行ファイルのビルドと自動検査は、GitHub Actions の Wi
 
 ## 検証状況
 
-2026年11月21日時点の[初回 Windows ビルドの記録](https://github.com/QmdQkdQHd/voice-caption/actions/runs/43944802001)では、自動テスト **18件** がすべて通過しました。パッケージ化した EXE でも、主要ライブラリと音声区間検出（VAD）の読み込み、子プロセスとの通信、UI の起動を確認しています。実機での録音やゲーム中の動作については、[検証記録（韓国語）](docs/VALIDATION.md)に残りの確認項目をまとめています。
+| ビルド | 結果 |
+|---|---|
+| [最初の Windows ビルド](https://github.com/QmdQkdQHd/voice-caption/actions/runs/43944802001) | 合格。自動テスト **18件**、EXE での主要ライブラリと音声区間検出（VAD）の読み込み、子プロセスとの通信、UI の起動を確認 |
+| [2026年11月21日のビルド](https://github.com/QmdQkdQHd/voice-caption/actions/runs/44886213795) | **失敗。** 新たに加えた認識・翻訳の検査で、インターネット接続時は認識も翻訳も成功したが、切断して起動し直すと翻訳に失敗 |
+
+実際の録音やゲーム中の動作を確認した結果ではありません。最初のビルドの検証範囲と残りの確認項目は、[検証記録（韓国語）](docs/VALIDATION.md)にまとめています。
 
 開発環境で検証するには、次のコマンドを実行します。
 
@@ -70,6 +76,6 @@ python -m compileall -q voice_caption tests scripts packaging
 
 ## ドキュメントとライセンス
 
-利用する方には[ユーザーガイド（韓国語）](docs/친구용-사용설명서.md)を、ビルドを担当する方には[技術資料（韓国語）](read.md)を共有してください。
+使い方は[ユーザーガイド（韓国語）](docs/친구용-사용설명서.md)を、セットアップ、ビルド、設定値の説明は[技術資料（韓国語）](read.md)をご覧ください。
 
 このプロジェクトで作成したコードの公開ライセンスは未指定です。依存パッケージとモデルにはそれぞれのライセンスが適用されます。実行ファイルへのコード署名と GitHub Releases での一般公開は未実施です。

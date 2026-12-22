@@ -1,6 +1,6 @@
 # Voice Caption 상세 사용 설명서 · v0.2.0
 
-Windows 10/11 64비트에서 게임·디스코드 소리를 CPU로 인식하고 번역 자막을 띄우는 개인용 **개발 프로토타입**입니다. GPU와 Python 별도 설치 없이 사용할 수 있도록 Windows 실행 파일을 구성했습니다. GitHub Actions의 Windows Server 2022에서 EXE 빌드와 자동 검사를 완료했습니다. 실제 Windows 10/11 PC의 오디오 캡처, 게임 플레이, OCR 및 Vanguard 호환성은 아직 검증하지 않았습니다.
+Windows 10/11 64비트에서 게임·디스코드 소리를 CPU로 인식하고 번역 자막을 띄우는 개인용 **개발 프로토타입**입니다. GPU와 Python 별도 설치 없이 사용할 수 있도록 Windows 실행 파일을 구성했습니다. GitHub Actions의 Windows Server 2022에서 첫 EXE 빌드는 자동 검사를 통과했지만, [2026-11-21 빌드](https://github.com/QmdQkdQHd/voice-caption/actions/runs/44886213795)는 인터넷을 끊고 번역하는 검사에서 실패했습니다. 실제 Windows 10/11 PC의 오디오 캡처, 게임 플레이, OCR 및 Vanguard 호환성은 아직 검증하지 않았습니다.
 
 문서 최종 검토일: **2026-11-21** · [첫 Windows 빌드 결과](https://github.com/QmdQkdQHd/voice-caption/actions/runs/43944802001)
 
@@ -18,7 +18,7 @@ Windows 10/11 64비트에서 게임·디스코드 소리를 CPU로 인식하고 
 
 | 항목 | 조건 및 상태 |
 |---|---|
-| 운영체제 | Windows 10/11 x64 대상. Windows Server 2022에서 빌드·자동 검사 완료, 실제 사용자 PC는 별도 확인 필요 |
+| 운영체제 | Windows 10/11 x64 대상. Windows Server 2022에서 첫 빌드·자동 검사 통과, 최근 빌드 실패. 실제 사용자 PC는 별도 확인 필요 |
 | 그래픽카드 | 전용 GPU 불필요, CPU 실행으로 설정 |
 | CPU·메모리 | 최소 성능과 메모리 요구량은 아직 실측하지 않음. 게임과 동시에 실행해 측정 필요 |
 | 개발·빌드 Python | Python 3.11 64비트 권장 및 빌드 스크립트 요구 |
@@ -44,9 +44,9 @@ Windows 10/11 64비트에서 게임·디스코드 소리를 CPU로 인식하고 
 
 ## 실행 파일 ZIP으로 사용
 
-제작자가 전달한 `VoiceCaption-0.2.0-windows-x64.zip`을 사용합니다. Windows 실행 파일 빌드는 완료했으며 `source.zip`에는 실행 파일이 없습니다. GitHub Releases에는 아직 게시하지 않았습니다.
+제작자가 전달한 `VoiceCaption-0.2.0-windows-x64.zip`을 사용합니다. `source.zip`에는 실행 파일이 없습니다.
 
-직접 다운로드가 필요하면 [성공한 Windows 빌드 기록](https://github.com/QmdQkdQHd/voice-caption/actions/runs/43944802001)에 GitHub 로그인 후 **Artifacts → VoiceCaption-windows-x64**를 선택합니다. GitHub 아티팩트의 바깥 ZIP을 풀면 내부에 프로그램 ZIP과 SHA-256 파일이 있습니다. **프로그램 ZIP을 한 번 더 풀어야** EXE와 `_internal`이 나옵니다. 아티팩트 보존 기간은 현재 워크플로에서 30일이며, 만료 시 제작자에게 파일을 요청하거나 새 빌드를 실행합니다.
+지금은 내려받을 수 있는 실행 파일이 없습니다. GitHub Releases에는 올리지 않았고, 첫 빌드의 GitHub Actions 아티팩트는 보관 기간 30일이 지나 삭제되었습니다. ZIP이 없다면 아래 **Windows에서 시작**을 따라 소스로 실행하거나 **Windows 실행 파일 빌드**를 따라 직접 만드세요.
 
 1. ZIP을 원하는 폴더에 **전체 압축 해제**합니다.
 2. `VoiceCaption/VoiceCaption.exe`를 실행합니다.
@@ -76,7 +76,7 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m voice_caption.app
 ```
 
-모델 준비가 끝나면 기본 로컬 모드는 네트워크 없이 사용합니다. 음성 인식 모델은 시작 시 로컬 캐시에서만 불러오며, 모델 다운로드는 별도 버튼/명령으로 수행합니다. 번역 언어 쌍이 모델 목록에 없으면 준비 단계에서 오류를 표시합니다.
+모델 준비가 끝나면 기본 로컬 모드는 네트워크 없이 동작하도록 만들었습니다. 다만 [2026-11-21 빌드](https://github.com/QmdQkdQHd/voice-caption/actions/runs/44886213795)의 EXE 검사에서는 인터넷을 끊으면 번역이 실패했습니다. 음성 인식 모델은 시작 시 로컬 캐시에서만 불러오며, 모델 다운로드는 별도 버튼/명령으로 수행합니다. 번역 언어 쌍이 모델 목록에 없으면 준비 단계에서 오류를 표시합니다.
 
 ## 음성 및 성능
 
@@ -117,7 +117,7 @@ $env:DEEPL_AUTH_KEY = "본인 API 키"
 
 음성·화면·대화 기록은 디스크에 저장하지 않습니다. 처리를 위한 짧은 버퍼만 메모리에 유지합니다. 화면 화자 이름도 메모리에만 유지합니다. 지인과 사용 시 음성 인식과 선택적 외부 텍스트 전송 여부를 알려 주세요.
 
-소스는 [공개 GitHub 저장소](https://github.com/QmdQkdQHd/voice-caption)에서 관리합니다. `.gitignore`가 가상 환경·모델·키 파일·`release/` 산출물을 제외합니다. 의존 패키지와 모델의 라이선스는 각각 별도입니다. GitHub Actions 아티팩트로 Windows ZIP을 보관하며 공개 Release는 아직 발행하지 않았습니다.
+소스는 [공개 GitHub 저장소](https://github.com/QmdQkdQHd/voice-caption)에서 관리합니다. `.gitignore`가 가상 환경·모델·키 파일·`release/` 산출물을 제외합니다. 의존 패키지와 모델의 라이선스는 각각 별도입니다. GitHub Actions에서 만든 Windows ZIP은 30일 뒤 삭제되며, 공개 Release는 아직 발행하지 않았습니다.
 
 ## 개발 검증
 
