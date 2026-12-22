@@ -1,59 +1,77 @@
 """Audio and inference live in a disposable child process, never in the UI process."""
-import json
+from collections import deque
 import os
 from queue import Empty, Queue
 import threading
 import time
-from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
 
+from . import keys, online
 from .core import SpeakerTimeline, UtteranceBuffer, put_latest, parse_roi
 
 
 class Translator:
+    PAUSE = 60  # seconds before a service that stopped working is tried again
+
     def __init__(self, settings):
         self.settings = settings
         self.local = None
+        self.online = []  # (name, model, key), in the order they are tried
+        self.paused = {}  # name -> (when to try again, what went wrong)
+        self.recent = deque(maxlen=6)
         if settings.source == settings.target:
             return
+        if settings.service in online.SERVICES:
+            self.online.append((settings.service, settings.service_model, keys.load(settings.service)))
+            if settings.backup in online.FREE and settings.backup != settings.service:
+                key = keys.load(settings.backup)
+                if key:
+                    self.online.append((settings.backup, online.SERVICES[settings.backup].models[0][0], key))
+        self.local = self._load_local()
+        if self.local is None and not self.online:
+            raise RuntimeError("번역 모델이 없습니다. 먼저 ‘모델 준비’를 실행하세요.")
+
+    def _load_local(self):
+        settings = self.settings
         os.environ["ARGOS_DEVICE_TYPE"] = "cpu"
         import argostranslate.translate as translate
         languages = {lang.code: lang for lang in translate.get_installed_languages()}
         if settings.source in languages and settings.target in languages:
             try:
-                self.local = languages[settings.source].get_translation(languages[settings.target])
+                return languages[settings.source].get_translation(languages[settings.target])
             except Exception:
                 pass
-        if self.local is None and not settings.api_fallback:
-            raise RuntimeError("번역 모델이 없습니다. 먼저 ‘모델 준비’를 실행하세요.")
+        return None
 
     def translate(self, text):
         cfg = self.settings
         if cfg.source == cfg.target:
             return text, "원문"
-        if self.local is not None:
+        problems = []
+        for name, model, key in self.online:
+            service = online.SERVICES[name]
+            retry_at, problem = self.paused.get(name, (0, ""))
+            if time.monotonic() < retry_at:
+                problems.append(problem)
+                continue
             try:
-                return self.local.translate(text), "로컬"
-            except Exception:
-                if not cfg.api_fallback:
-                    raise RuntimeError("로컬 번역 실패. 모델 설치 상태를 확인하세요.") from None
-        if not cfg.api_fallback:
-            raise RuntimeError("로컬 번역 모델이 없습니다.")
-        key = os.environ.get("DEEPL_AUTH_KEY", "").strip()
-        if not key:
-            raise RuntimeError("API 사용을 선택했지만 DEEPL_AUTH_KEY 환경 변수가 없습니다.")
-        host = "api-free.deepl.com" if key.endswith(":fx") else "api.deepl.com"
-        target = {"en": "EN-US", "pt": "PT-PT"}.get(cfg.target, cfg.target.upper())
-        payload = json.dumps({"text": [text], "source_lang": cfg.source.upper(), "target_lang": target}).encode()
-        req = Request(f"https://{host}/v2/translate", data=payload,
-                      headers={"Authorization": f"DeepL-Auth-Key {key}", "Content-Type": "application/json"})
+                translated = online.translate(service, model, key, cfg.source, cfg.target, text, self.recent)
+            except RuntimeError as exc:
+                problems.append(f"{service.label}: {exc}")
+                if isinstance(exc, online.Unavailable):
+                    self.paused[name] = time.monotonic() + self.PAUSE, problems[-1]
+                continue
+            self.recent.append((text, translated))
+            return translated, self._with_problems(service.label, problems)
+        if self.local is None:
+            raise RuntimeError(", ".join(problems))
         try:
-            with urlopen(req, timeout=8) as response:
-                return json.load(response)["translations"][0]["text"], "DeepL API"
-        except HTTPError as exc:
-            raise RuntimeError(f"DeepL 요청 실패 (HTTP {exc.code}). 키·한도·지원 언어를 확인하세요.") from None
-        except (URLError, TimeoutError):
-            raise RuntimeError("DeepL 연결 실패 또는 시간 초과") from None
+            return self.local.translate(text), self._with_problems("로컬", problems)
+        except Exception:
+            raise RuntimeError(", ".join([*problems, "로컬 번역 실패. 모델 설치 상태를 확인하세요."])) from None
+
+    @staticmethod
+    def _with_problems(backend, problems):
+        return f"{backend} ({', '.join(problems)})" if problems else backend
 
 
 def capture(device_id, settings, stop, queue, status):
@@ -187,7 +205,8 @@ def pipeline_main(settings, device_id, stop, events):
         translation = threading.Thread(target=translate_pending,
                                        args=(settings, stop, pending, emit), daemon=True)
         translation.start()
-        emit("status", "듣는 중 · CPU / 무음 구간 분할 / 로컬 우선")
+        service = online.SERVICES.get(settings.service)
+        emit("status", f"듣는 중 · CPU / 무음 구간 분할 / 번역: {service.label if service else '로컬'}")
         while not stop.is_set():
             try:
                 start, end, audio = audio_queue.get(timeout=0.1)

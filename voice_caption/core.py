@@ -15,7 +15,9 @@ class Settings:
     model: str = "tiny"
     seconds: int = 3
     threads: int = 2
-    api_fallback: bool = False
+    service: str = "local"
+    service_model: str = ""
+    backup: str = "local"
     font: str = "Malgun Gothic"
     font_size: int = 26
     opacity: int = 65

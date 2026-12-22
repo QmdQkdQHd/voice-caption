@@ -63,7 +63,6 @@ def _probe(connection, fixture, offline):
         os.environ["ARGOS_DEVICE_TYPE"] = "cpu"
         os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
         os.environ["DO_NOT_TRACK"] = "1"
-        os.environ.pop("DEEPL_AUTH_KEY", None)
         if offline:
             for variable in ("HF_HUB_OFFLINE", "HF_DATASETS_OFFLINE", "TRANSFORMERS_OFFLINE"):
                 os.environ[variable] = "1"
@@ -100,7 +99,7 @@ def _probe(connection, fixture, offline):
         result["transcript"] = " ".join(segment.text.strip() for segment in segments).strip()
         _validate_transcript(result["transcript"])
         progress(f"{prefix}_local_translation")
-        translator = Translator(Settings(source="en", target="ko", api_fallback=False))
+        translator = Translator(Settings(source="en", target="ko"))
         translated, backend = translator.translate(result["transcript"])
         result.update(translation=translated, translation_backend=backend)
         _validate_translation(result["transcript"], translated, backend)
