@@ -28,18 +28,34 @@ with tempfile.TemporaryDirectory() as temporary:
     window.error("API 연결 실패 · 테스트")
     window.status.setText("듣는 중")
     assert "API 연결 실패" in window.error_label.text()
-    window.service.setCurrentIndex(window.service.findData("claude"))
+    def choose(combo, value):
+        combo.setCurrentIndex(combo.findData(value))
+        assert combo.currentData() == value
+
+    def type_key(field, value):
+        field.selectAll()
+        field.insert(value)
+        window.key_edited()
+
+    assert not window.backup.isVisibleTo(window)
+    choose(window.service, "claude")
     window.service_model.setCurrentIndex(1)
-    window.key.selectAll()
-    window.key.insert("claude-secret")
-    window.key_edited()
-    window.service.setCurrentIndex(window.service.findData("gemini"))
-    assert window.key.text() == "" and window.service_model.count() == 3
+    type_key(window.key, "claude-secret")
+    choose(window.backup, "gemini-free")
+    window.start_engine()
+    assert "Gemini 무료 API 키" in window.error_label.text()
+    type_key(window.backup_key, "free-secret")
+    choose(window.service, "gemini-free")
+    assert window.key.text() == "free-secret"
+    assert window.backup.findData("gemini-free") == -1 and not window.backup_key.isVisibleTo(window)
+    choose(window.service, "gemini")
+    assert window.key.text() == ""
     window.start_engine()
     assert "Gemini API 키" in window.error_label.text()
-    window.service.setCurrentIndex(window.service.findData("claude"))
-    assert window.key.text() == "claude-secret"
-    assert window.key.echoMode() == window.key.EchoMode.Password
+    choose(window.service, "claude")
+    choose(window.backup, "gemini-free")
+    assert (window.key.text(), window.backup_key.text()) == ("claude-secret", "free-secret")
+    assert window.key.echoMode() == window.backup_key.echoMode() == window.key.EchoMode.Password
     window.service_model.setCurrentIndex(1)
     window.error("API 연결 실패 · 테스트")
     window.lock.setChecked(True)
@@ -60,11 +76,12 @@ with tempfile.TemporaryDirectory() as temporary:
     window.close()
     app.processEvents()
     saved = (Path(temporary) / "VoiceCaption" / "settings.json").read_text(encoding="utf-8")
-    assert "claude-secret" not in saved
+    assert "-secret" not in saved
     restored = Window()
     assert restored.service.currentData() == "claude"
     assert restored.service_model.currentData() == "claude-sonnet-5-6"
-    assert restored.key.text() == "claude-secret"
+    assert restored.backup.currentData() == "gemini-free"
+    assert (restored.key.text(), restored.backup_key.text()) == ("claude-secret", "free-secret")
     restored.key.selectAll()
     restored.key.del_()
     restored.key_edited()

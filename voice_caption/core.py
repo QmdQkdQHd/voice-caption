@@ -17,7 +17,7 @@ class Settings:
     threads: int = 2
     service: str = "local"
     service_model: str = ""
-    api_fallback: bool = False
+    backup: str = "local"
     font: str = "Malgun Gothic"
     font_size: int = 26
     opacity: int = 65
