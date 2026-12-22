@@ -1,11 +1,13 @@
+import os
 from pathlib import Path
 from queue import Queue
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
+from unittest.mock import MagicMock, patch
 
 from voice_caption.core import Settings, SpeakerTimeline, parse_roi, put_latest
-from voice_caption.models import route
+from voice_caption.models import prepare, route
 
 
 class CoreTests(unittest.TestCase):
@@ -45,6 +47,22 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(route(edges, "en", "en"), [])
         with self.assertRaises(ValueError):
             route(edges, "ja", "de")
+
+    def test_preparation_fetches_sentence_models_so_translation_works_offline(self):
+        # Stanza contacts the network on every start, so it must stay disabled.
+        self.assertEqual(os.environ.get("ARGOS_CHUNK_TYPE"), "MINISBD")
+        installed = [SimpleNamespace(from_code="zh", to_code="en"), SimpleNamespace(from_code="en", to_code="ko")]
+        argos, minisbd = MagicMock(), MagicMock()
+        argos.settings.data_dir = Path("data")
+        argos.package.get_available_packages.return_value = installed
+        argos.package.get_installed_packages.return_value = installed
+        fakes = {"argostranslate": argos, "argostranslate.package": argos.package,
+                 "argostranslate.settings": argos.settings, "minisbd": minisbd,
+                 "faster_whisper": MagicMock(), "faster_whisper.utils": MagicMock()}
+        with patch.dict("sys.modules", fakes):
+            prepare("zh", "ko", "tiny", lambda message: None)
+        self.assertEqual(minisbd.models.cache_dir, str(Path("data") / "minisbd"))
+        self.assertEqual([call.args[0] for call in minisbd.models.get_model_file.call_args_list], ["zh-hans", "en"])
 
     def test_configuration_roundtrip_clamps_sizes_and_ignores_unknown(self):
         with TemporaryDirectory() as directory:
