@@ -19,7 +19,9 @@ def route(packages, source, target):
 
 def prepare(source, target, model, status=print):
     import argostranslate.package as package
+    from argostranslate.settings import data_dir
     from faster_whisper.utils import download_model
+    from minisbd import models as sentence_models
     status("음성 인식 모델 다운로드 중…")
     download_model(model)
     if source == target:
@@ -32,6 +34,12 @@ def prepare(source, target, model, status=print):
         if (item.from_code, item.to_code) not in installed:
             status(f"번역 모델 다운로드: {item.from_code} → {item.to_code}")
             package.install_from_path(item.download())
+    status("문장 구분 모델 준비 중…")
+    # Argos would download these on the first translation, which fails offline. Its cache folder
+    # and language code are repeated here because importing argostranslate.sbd loads Torch (~250 MB).
+    sentence_models.cache_dir = str(data_dir / "minisbd")
+    for item in package.get_installed_packages():
+        sentence_models.get_model_file("zh-hans" if item.from_code == "zh" else item.from_code)
     status("모델 준비 완료")
 
 

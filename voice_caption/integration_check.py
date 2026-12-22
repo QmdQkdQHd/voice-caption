@@ -72,7 +72,7 @@ def _probe(connection, fixture, offline):
             from .models import prepare
             progress("model_download")
             prepare("en", "ko", "tiny", lambda detail: progress("model_download", detail))
-            # Record lazy first-use downloads separately from explicit preparation.
+            # Preparation must be complete: any later network use fails this stage too.
             attempts = _watch_network(block=False)
 
         progress("offline_imports" if offline else "warmup_imports")
@@ -104,8 +104,8 @@ def _probe(connection, fixture, offline):
         translated, backend = translator.translate(result["transcript"])
         result.update(translation=translated, translation_backend=backend)
         _validate_translation(result["transcript"], translated, backend)
-        if offline and attempts:
-            raise AssertionError("An offline library attempted network access, even though the guard blocked it")
+        if attempts:
+            raise AssertionError("A library used the network after model preparation finished")
         result.update(ok=True, phase="complete")
     except Exception as exc:
         result.update(phase=phase, error=f"{type(exc).__name__}: {exc}", traceback=traceback.format_exc())
